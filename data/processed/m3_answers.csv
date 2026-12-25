@@ -1,0 +1,202 @@
+question,answer,query
+1. Delivered orders after cleaning (all 16 weeks),316981,"SELECT COUNT(*) AS delivered_orders
+FROM orders
+WHERE status = 'DELIVERED'"
+2. Net GMV by city since launch (ranked),"[{'city': 'Bengaluru', 'net_gmv': 32123771.74000005}, {'city': 'Mumbai', 'net_gmv': 29164027.49000005}, {'city': 'Gurugram', 'net_gmv': 17017372.65999998}, {'city': 'Hyderabad', 'net_gmv': 16815852.520000003}]","WITH delivered_city AS (
+    SELECT city, SUM(gmv) AS delivered_gmv
+    FROM delivered
+    GROUP BY city
+),
+refund_city AS (
+    SELECT city, SUM(refunded_gmv) AS refunded_gmv
+    FROM refunds_linked
+    GROUP BY city
+)
+SELECT
+    d.city,
+    d.delivered_gmv - COALESCE(r.refunded_gmv, 0) AS net_gmv
+FROM delivered_city d
+LEFT JOIN refund_city r USING (city)
+ORDER BY net_gmv DESC"
+3. Share of delivered orders that are night orders (%),16.89039062,"SELECT
+    100.0 * COUNT(*) FILTER (WHERE order_hour BETWEEN 0 AND 3)
+    / COUNT(*) AS night_order_share_pct
+FROM delivered"
+4. AOV (GMV) of night and day orders,"[{'segment': 'Day', 'aov': 575.300770727856}, {'segment': 'Night', 'aov': 475.0759724636206}]","SELECT
+    CASE WHEN order_hour BETWEEN 0 AND 3
+         THEN 'Night' ELSE 'Day' END AS segment,
+    SUM(gmv) / COUNT(*) AS aov
+FROM delivered
+GROUP BY 1
+ORDER BY 1"
+"5. On-time delivery percentage, night vs day","[{'segment': 'Day', 'on_time_pct': 66.58401612378188}, {'segment': 'Night', 'on_time_pct': 80.31216985311659}]","SELECT
+    CASE WHEN order_hour BETWEEN 0 AND 3
+         THEN 'Night' ELSE 'Day' END AS segment,
+    100.0 * COUNT(*) FILTER (
+        WHERE delivered_minutes <= promised_minutes
+    ) / COUNT(*) AS on_time_pct
+FROM delivered
+GROUP BY 1
+ORDER BY 1"
+"6. Contribution margin per delivered order, night vs day","[{'segment': 'Day', 'delivered_orders': 144383, 'net_revenue_after_refunds': 19736432.554199964, 'rider_cost': 5026270.0, 'packaging_cost': 1010681.0, 'night_store_cost': 0, 'contribution_margin_per_order': 94.88292634312879}, {'segment': 'Night', 'delivered_orders': 29343, 'net_revenue_after_refunds': 3253201.9487999976, 'rider_cost': 1701894.0, 'packaging_cost': 205401.0, 'night_store_cost': 2097600, 'contribution_margin_per_order': -25.61745735609864}]","SELECT
+    segment,
+    delivered_orders,
+    net_revenue_after_refunds,
+    rider_cost,
+    packaging_cost,
+    CASE WHEN segment = 'Night'
+         THEN 2097600 ELSE 0 END AS night_store_cost,
+    (
+        net_revenue_after_refunds
+        - rider_cost
+        - packaging_cost
+        - CASE WHEN segment = 'Night'
+               THEN 2097600 ELSE 0 END
+    ) / delivered_orders AS contribution_margin_per_order
+FROM segment_financials
+ORDER BY segment"
+7. City with the most negative night CM per order,"[{'city': 'Hyderabad', 'night_delivered_orders': 5061, 'night_cm_per_order': -56.49089436870181}, {'city': 'Gurugram', 'night_delivered_orders': 5239, 'night_cm_per_order': -55.24373010116437}, {'city': 'Mumbai', 'night_delivered_orders': 8973, 'night_cm_per_order': -13.364301214755299}, {'city': 'Bengaluru', 'night_delivered_orders': 10070, 'night_cm_per_order': -5.6060434955312815}]","WITH city_delivered AS (
+    SELECT
+        city,
+        COUNT(*) AS night_delivered_orders,
+        SUM(net_revenue) AS delivered_net_revenue,
+        SUM(rider_cost) AS rider_cost,
+        SUM(packaging_cost) AS packaging_cost
+    FROM delivered
+    WHERE order_hour BETWEEN 0 AND 3
+    GROUP BY city
+),
+city_refunds AS (
+    SELECT
+        city,
+        SUM(refund_net_revenue) AS refund_net_revenue
+    FROM refunds_linked
+    WHERE is_night
+    GROUP BY city
+)
+SELECT
+    d.city,
+    d.night_delivered_orders,
+    (
+        d.delivered_net_revenue
+        + COALESCE(r.refund_net_revenue, 0)
+        - d.rider_cost
+        - d.packaging_cost
+        - 524400
+    ) / d.night_delivered_orders AS night_cm_per_order
+FROM city_delivered d
+LEFT JOIN city_refunds r USING (city)
+ORDER BY night_cm_per_order ASC"
+8. Night repeat rate,"[{'customers_with_night_order': 8968, 'repeat_customers': 7687, 'night_repeat_rate_pct': 85.71587867975022}]","WITH customer_nights AS (
+    SELECT customer_id, COUNT(*) AS night_orders
+    FROM delivered
+    WHERE order_hour BETWEEN 0 AND 3
+    GROUP BY customer_id
+)
+SELECT
+    COUNT(*) AS customers_with_night_order,
+    COUNT(*) FILTER (WHERE night_orders >= 2) AS repeat_customers,
+    100.0 * COUNT(*) FILTER (WHERE night_orders >= 2)
+        / COUNT(*) AS night_repeat_rate_pct
+FROM customer_nights"
+9. Refund rate by original night/day order segment,"[{'segment': 'Day', 'refunded_gmv': 1503782.7500000002, 'gmv': 83063651.18000004, 'refund_rate_pct': 1.810398084646295}, {'segment': 'Night', 'refunded_gmv': 378998.28, 'gmv': 13940154.260000015, 'refund_rate_pct': 2.718752410706821}]","WITH delivered_gmv AS (
+    SELECT
+        CASE WHEN order_hour BETWEEN 0 AND 3
+             THEN 'Night' ELSE 'Day' END AS segment,
+        SUM(gmv) AS gmv
+    FROM delivered
+    GROUP BY 1
+),
+refund_gmv AS (
+    SELECT
+        CASE WHEN is_night THEN 'Night' ELSE 'Day' END AS segment,
+        SUM(refunded_gmv) AS refunded_gmv
+    FROM refunds_linked
+    GROUP BY 1
+)
+SELECT
+    d.segment,
+    COALESCE(r.refunded_gmv, 0) AS refunded_gmv,
+    d.gmv,
+    100.0 * COALESCE(r.refunded_gmv, 0) / d.gmv AS refund_rate_pct
+FROM delivered_gmv d
+LEFT JOIN refund_gmv r USING (segment)
+ORDER BY d.segment"
+10. Exact duplicate order rows removed,"Total duplicate records removed: 3702
+Exact duplicate rows: 1133
+Cross-system duplicate order records: 2569","WITH raw AS (
+    SELECT *
+    FROM read_csv_auto('data/raw/orders.csv', header=true)
+),
+exact_dedup AS (
+    SELECT DISTINCT *
+    FROM raw
+),
+cross_system_duplicates AS (
+    SELECT SUM(n - 1) AS duplicate_records
+    FROM (
+        SELECT COUNT(*) AS n
+        FROM exact_dedup
+        GROUP BY order_id
+        HAVING COUNT(*) > 1
+    )
+)
+SELECT
+    (SELECT COUNT(*) FROM raw)
+      - (SELECT COUNT(*) FROM exact_dedup)
+      AS exact_duplicates_removed,
+    COALESCE(duplicate_records, 0)
+      AS cross_system_duplicates_removed,
+    (SELECT COUNT(*) FROM raw)
+      - (SELECT COUNT(*) FROM exact_dedup)
+      + COALESCE(duplicate_records, 0)
+      AS total_duplicate_records_removed
+FROM cross_system_duplicates;"
+11. Raw rows with UTC timestamps,102224,"SELECT COUNT(*) AS utc_timestamp_rows
+FROM read_csv(
+    'data/raw/orders.csv',
+    header=true,
+    all_varchar=true
+)
+WHERE regexp_matches(created_at, 'Z$')"
+12. Night orders per assigned user by experiment group and % lift,"Control: 13589 orders / 20902 users = 0.650129 orders per user
+Free delivery: 15754 orders / 21098 users = 0.746706 orders per user
+Observed lift: +14.85%","WITH eligible_night_orders AS (
+    SELECT
+        o.customer_id,
+        COUNT(*) AS night_orders
+    FROM delivered o
+    JOIN assignments a
+      ON o.customer_id = a.customer_id
+    WHERE o.order_hour BETWEEN 0 AND 3
+      AND o.created_at_ist >= CAST(a.assigned_at AS TIMESTAMP)
+    GROUP BY o.customer_id
+),
+group_rates AS (
+    SELECT
+        a.experiment_group,
+        COUNT(DISTINCT a.customer_id) AS assigned_users,
+        SUM(COALESCE(n.night_orders, 0)) AS night_orders,
+        SUM(COALESCE(n.night_orders, 0)) * 1.0
+            / COUNT(DISTINCT a.customer_id) AS orders_per_user
+    FROM assignments a
+    LEFT JOIN eligible_night_orders n
+      ON a.customer_id = n.customer_id
+    GROUP BY a.experiment_group
+)
+SELECT
+    g.*,
+    100.0 * (f.orders_per_user / c.orders_per_user - 1)
+        AS lift_pct
+FROM group_rates g
+CROSS JOIN (
+    SELECT orders_per_user
+    FROM group_rates
+    WHERE experiment_group = 'free_delivery'
+) f
+CROSS JOIN (
+    SELECT orders_per_user
+    FROM group_rates
+    WHERE experiment_group = 'control'
+) c
+ORDER BY g.experiment_group;"

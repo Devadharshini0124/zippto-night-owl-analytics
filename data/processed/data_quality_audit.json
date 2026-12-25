@@ -1,0 +1,23 @@
+{
+    "original_rows": 340249,
+    "exact_duplicates_removed": 1133,
+    "rows_after_exact_deduplication": 339116,
+    "unmapped_city_rows": 0,
+    "missing_parsed_timestamps": 0,
+    "duplicate_order_ids_before_cleaning": 2569,
+    "duplicate_order_records_before_cleaning": 5138,
+    "duplicate_order_records_removed": 2569,
+    "remaining_duplicate_order_ids": 0,
+    "invalid_test_flags": 0,
+    "test_orders_removed": 900,
+    "final_rows": 335647,
+    "refund_rows_retained": 10005,
+    "cancelled_rows_retained": 8661,
+    "delivered_rows_retained": 316981,
+    "final_city_counts": {
+        "Bengaluru": 113433,
+        "Mumbai": 102716,
+        "Gurugram": 60086,
+        "Hyderabad": 59412
+    }
+}
