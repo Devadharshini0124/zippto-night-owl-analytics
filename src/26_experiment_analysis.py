@@ -542,6 +542,41 @@ margin_result = welch_test(
     control["contribution_margin"]
 )
 
+# -----------------------------------------------------
+# 14A. VARIABLE MARGIN PER ASSIGNED USER TEST
+# Excludes fixed store overhead; includes linked refunds.
+# -----------------------------------------------------
+
+variable_margin_by_customer = (
+    night_delivered.groupby("customer_id")["variable_margin"]
+    .sum()
+)
+
+user_metrics["variable_contribution_margin"] = (
+    user_metrics["customer_id"]
+    .map(variable_margin_by_customer)
+    .fillna(0)
+    +
+    user_metrics["customer_id"]
+    .map(refund_adjustments)
+    .fillna(0)
+)
+
+treatment_variable_margin = user_metrics.loc[
+    user_metrics["experiment_group"] == "free_delivery",
+    "variable_contribution_margin"
+]
+
+control_variable_margin = user_metrics.loc[
+    user_metrics["experiment_group"] == "control",
+    "variable_contribution_margin"
+]
+
+variable_margin_result = welch_test(
+    treatment_variable_margin,
+    control_variable_margin
+)
+
 
 statistics = pd.DataFrame([
     {
@@ -578,12 +613,20 @@ statistics = pd.DataFrame([
         "p_value": aov_result["p_value"],
         "unit": "INR"
     },
-    {
+        {
         "metric": "Contribution margin per assigned user",
         "treatment_minus_control": margin_result["difference"],
         "ci_lower": margin_result["ci_lower"],
         "ci_upper": margin_result["ci_upper"],
         "p_value": margin_result["p_value"],
+        "unit": "INR"
+    },
+    {
+        "metric": "Variable contribution margin per assigned user",
+        "treatment_minus_control": variable_margin_result["difference"],
+        "ci_lower": variable_margin_result["ci_lower"],
+        "ci_upper": variable_margin_result["ci_upper"],
+        "p_value": variable_margin_result["p_value"],
         "unit": "INR"
     }
 ])
