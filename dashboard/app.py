@@ -20,6 +20,209 @@ st.set_page_config(
     layout="wide"
 )
 
+
+# ------------------------------------------------------
+# ZIPPTO NIGHT OWL - PREMIUM COMMAND CENTRE UI
+# ------------------------------------------------------
+
+px.defaults.template = "plotly_dark"
+px.defaults.color_discrete_sequence = [
+    "#22D3EE", "#A78BFA", "#34D399",
+    "#FBBF24", "#FB7185"
+]
+
+st.markdown("""
+<style>
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&display=swap');
+
+:root {
+    --bg: #080D19;
+    --panel: #111A2B;
+    --panel2: #172338;
+    --cyan: #22D3EE;
+    --purple: #A78BFA;
+    --muted: #91A0B8;
+}
+
+.stApp {
+    background:
+        radial-gradient(ellipse at 10% 0%, #142743 0%, transparent 38%),
+        radial-gradient(ellipse at 90% 15%, #211B42 0%, transparent 30%),
+        var(--bg);
+    font-family: 'DM Sans', sans-serif;
+}
+
+.block-container {
+    max-width: 1550px;
+    padding: 2rem 2.5rem 3rem;
+}
+
+[data-testid="stSidebar"] {
+    background: #0D1525;
+    border-right: 1px solid #24334A;
+}
+
+[data-testid="stSidebar"] > div {
+    padding-top: 2rem;
+}
+
+[data-testid="stSidebar"] h1,
+[data-testid="stSidebar"] h2,
+[data-testid="stSidebar"] label {
+    color: #E2E8F0 !important;
+}
+
+h1, h2, h3 {
+    color: #F8FAFC !important;
+    letter-spacing: -0.6px;
+    font-weight: 800 !important;
+}
+
+p, label, span {
+    font-family: 'DM Sans', sans-serif;
+}
+
+[data-testid="stMetric"] {
+    background: linear-gradient(145deg, #17263D, #101A2B);
+    border: 1px solid #2B405C;
+    border-radius: 17px;
+    padding: 20px 18px;
+    min-height: 125px;
+    box-shadow: 0 10px 30px rgba(0,0,0,.20);
+    transition: all .2s ease;
+}
+
+[data-testid="stMetric"]:hover {
+    border-color: #22D3EE;
+    transform: translateY(-3px);
+    box-shadow: 0 12px 30px rgba(34,211,238,.10);
+}
+
+[data-testid="stMetricLabel"] {
+    color: #A8B7CD !important;
+    font-size: 13px !important;
+    font-weight: 600 !important;
+}
+
+[data-testid="stMetricValue"] {
+    color: #F8FAFC !important;
+    font-size: 27px !important;
+    font-weight: 800 !important;
+}
+
+[data-testid="stMetricDelta"] {
+    font-size: 12px !important;
+}
+
+.stTabs [data-baseweb="tab-list"] {
+    gap: 10px;
+    background: #111A2B;
+    border: 1px solid #26364D;
+    padding: 8px;
+    border-radius: 14px;
+}
+
+.stTabs [data-baseweb="tab"] {
+    background: transparent;
+    color: #A8B7CD;
+    border-radius: 9px;
+    padding: 10px 18px;
+    font-weight: 700;
+}
+
+.stTabs [aria-selected="true"] {
+    background: #1B344B !important;
+    color: #22D3EE !important;
+}
+
+[data-testid="stDataFrame"] {
+    border: 1px solid #2B405C;
+    border-radius: 13px;
+}
+
+[data-baseweb="select"] > div {
+    background: #172338;
+    border: 1px solid #334761;
+    border-radius: 10px;
+}
+
+.stButton button {
+    background: linear-gradient(90deg, #0891B2, #6366F1);
+    color: white;
+    border: 0;
+    border-radius: 10px;
+    font-weight: 700;
+}
+
+hr {
+    border-color: #293A51;
+}
+
+div[data-testid="stVerticalBlock"] div[data-testid="stHorizontalBlock"] {
+    gap: 14px;
+}
+
+.zippto-hero {
+    background: linear-gradient(115deg, #142A42 0%, #18213D 55%, #29204A 100%);
+    border: 1px solid #344B68;
+    border-radius: 22px;
+    padding: 30px 34px;
+    margin: 8px 0 25px 0;
+    box-shadow: 0 15px 40px rgba(0,0,0,.22);
+}
+
+.zippto-eyebrow {
+    color: #22D3EE;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 2.5px;
+    text-transform: uppercase;
+}
+
+.zippto-title {
+    color: #FFFFFF;
+    font-size: 35px;
+    font-weight: 800;
+    margin: 9px 0;
+    letter-spacing: -1.2px;
+}
+
+.zippto-subtitle {
+    color: #B7C5D9;
+    font-size: 14px;
+}
+
+.zippto-chip {
+    display: inline-block;
+    background: #15394A;
+    color: #67E8F9;
+    border: 1px solid #286176;
+    padding: 7px 12px;
+    border-radius: 30px;
+    font-size: 11px;
+    font-weight: 700;
+    margin-top: 15px;
+}
+
+.section-label {
+    color: #22D3EE;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    margin: 8px 0 12px 0;
+}
+
+[data-testid="stAlert"] {
+    border-radius: 12px;
+}
+
+footer {
+    visibility: hidden;
+}
+</style>
+""", unsafe_allow_html=True)
+
 # ------------------------------------------------------
 # LOAD DATA
 # ------------------------------------------------------
@@ -104,7 +307,7 @@ def load_data():
     orders["week_start"] = (
         orders["order_date"]
         - pd.to_timedelta(
-            orders["order_date"].dt.dayofweek,
+            orders["order_date"].dt.day_of_week,
             unit="D"
         )
     )
@@ -170,15 +373,23 @@ except Exception as error:
 # HEADER
 # ------------------------------------------------------
 
-st.title("🛒 Zippto | Night Owl Analytics")
 
-st.caption(
-    "Business performance dashboard | "
-    "28 September – 23 November 2026 | INR"
-)
+st.markdown("""
+<div class="zippto-hero">
+    <div class="zippto-eyebrow">ZIPPTO • BUSINESS INTELLIGENCE</div>
+    <div class="zippto-title">Night Owl Command Centre</div>
+    <div class="zippto-subtitle">
+        Night-time delivery performance, profitability
+        and customer experiment intelligence.
+    </div>
+    <div class="zippto-chip">
+        ● ANALYTICS LIVE &nbsp; | &nbsp; 28 SEP – 23 NOV 2026
+    </div>
+</div>
+""", unsafe_allow_html=True)
 
-st.divider()
-
+st.markdown('<div class="section-label">Performance overview</div>',
+            unsafe_allow_html=True)
 
 # ------------------------------------------------------
 # SIDEBAR FILTERS
@@ -459,7 +670,7 @@ with tab1:
         title="Delivered Orders by Week"
     )
 
-    st.plotly_chart(fig, use_container_width=True)
+    st.plotly_chart(fig, width="stretch")
 
     fig_gmv = px.bar(
         weekly,
@@ -469,7 +680,7 @@ with tab1:
         labels={"gmv": "GMV (INR)", "week_label": "Week"}
     )
 
-    st.plotly_chart(fig_gmv, use_container_width=True)
+    st.plotly_chart(fig_gmv, width="stretch")
 
     st.subheader("Hour Band Performance")
 
@@ -490,7 +701,7 @@ with tab1:
         color="hour_band"
     )
 
-    st.plotly_chart(fig_band, use_container_width=True)
+    st.plotly_chart(fig_band, width="stretch")
 
 
 # ------------------------------------------------------
@@ -544,7 +755,7 @@ with tab2:
 
     st.dataframe(
         city_summary.round(2),
-        use_container_width=True,
+        width="stretch",
         hide_index=True
     )
 
@@ -556,7 +767,7 @@ with tab2:
         title="Contribution Margin per Order by City"
     )
 
-    st.plotly_chart(fig_city, use_container_width=True)
+    st.plotly_chart(fig_city, width="stretch")
 
     st.subheader("Hour-wise Contribution Margin")
 
@@ -599,7 +810,7 @@ with tab2:
         title="Hour Band Contribution Margin"
     )
 
-    st.plotly_chart(fig_hour, use_container_width=True)
+    st.plotly_chart(fig_hour, width="stretch")
 
 
 # ------------------------------------------------------
@@ -609,6 +820,14 @@ with tab2:
 with tab3:
 
     st.subheader("Free Delivery vs Control")
+    filtered["is_on_time"] = (
+        filtered["delivered_minutes"].notna()
+        & filtered["promised_minutes"].notna()
+        & (
+            filtered["delivered_minutes"]
+            <= filtered["promised_minutes"]
+        )
+    )
 
     experiment = (
         filtered.groupby("experiment_group")
@@ -617,23 +836,18 @@ with tab3:
             customers=("customer_id", "nunique"),
             gmv=("gmv", "sum"),
             avg_delivery_fee=("delivery_fee", "mean"),
-            on_time_orders=(
-                "delivered_minutes",
-                lambda s: (
-                    s.notna().sum()
-                )
-            )
+            on_time_orders=("is_on_time", "sum"),
         )
         .reset_index()
     )
 
-    experiment["AOV"] = (
+    experiment["Order-level AOV"] = (
         experiment["gmv"] / experiment["orders"]
     )
 
     st.dataframe(
         experiment.round(2),
-        use_container_width=True,
+        width="stretch",
         hide_index=True
     )
 
@@ -648,7 +862,7 @@ with tab3:
 
         st.dataframe(
             stats.round(5),
-            use_container_width=True,
+            width="stretch",
             hide_index=True
         )
 
@@ -672,7 +886,7 @@ with tab3:
 
             st.plotly_chart(
                 fig_novelty,
-                use_container_width=True
+                width="stretch"
             )
 
 
@@ -710,7 +924,7 @@ with tab4:
             "created_at_ist",
             ascending=False
         ),
-        use_container_width=True,
+        width="stretch",
         hide_index=True
     )
 
