@@ -7,3 +7,5 @@ statsmodels
 scikit-learn
 matplotlib
 seaborn
+reportlab
+streamlit[pdf]

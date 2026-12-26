@@ -220,6 +220,15 @@ div[data-testid="stVerticalBlock"] div[data-testid="stHorizontalBlock"] {
 footer {
     visibility: hidden;
 }
+
+/* Sticky right-side AI analyst panel */
+.st-key-zippto_ai_panel {
+    position: sticky;
+    top: 1rem;
+    align-self: flex-start;
+    z-index: 5;
+}
+
 </style>
 """, unsafe_allow_html=True)
 
@@ -633,320 +642,421 @@ st.divider()
 # TABS
 # ------------------------------------------------------
 
-tab1, tab2, tab3, tab4 = st.tabs([
-    "Overview",
-    "City & Hour Analysis",
-    "Experiment Analysis",
-    "Order Drill-down"
-])
+dashboard_col, ai_col = st.columns([2.1, 1], gap="large")
+
+with dashboard_col:
+    tab1, tab2, tab3, tab4 = st.tabs([
+        "Overview",
+        "City & Hour Analysis",
+        "Experiment Analysis",
+        "Order Drill-down"
+    ])
 
 
-# ------------------------------------------------------
-# TAB 1 - OVERVIEW
-# ------------------------------------------------------
+    # ------------------------------------------------------
+    # TAB 1 - OVERVIEW
+    # ------------------------------------------------------
 
-with tab1:
+    with tab1:
 
-    st.subheader("Weekly Business Trend")
+        st.subheader("Weekly Business Trend")
 
-    weekly = (
-        filtered.groupby("week_start")
-        .agg(
-            orders=("order_id", "count"),
-            gmv=("gmv", "sum")
-        )
-        .reset_index()
-    )
-
-    weekly["week_label"] = (
-        weekly["week_start"].dt.strftime("%d %b")
-    )
-
-    fig = px.line(
-        weekly,
-        x="week_label",
-        y="orders",
-        markers=True,
-        title="Delivered Orders by Week"
-    )
-
-    st.plotly_chart(fig, width="stretch")
-
-    fig_gmv = px.bar(
-        weekly,
-        x="week_label",
-        y="gmv",
-        title="Weekly GMV",
-        labels={"gmv": "GMV (INR)", "week_label": "Week"}
-    )
-
-    st.plotly_chart(fig_gmv, width="stretch")
-
-    st.subheader("Hour Band Performance")
-
-    band_summary = (
-        filtered.groupby("hour_band")
-        .agg(
-            orders=("order_id", "count"),
-            gmv=("gmv", "sum")
-        )
-        .reset_index()
-    )
-
-    fig_band = px.bar(
-        band_summary,
-        x="hour_band",
-        y="orders",
-        title="Delivered Orders by Hour Band",
-        color="hour_band"
-    )
-
-    st.plotly_chart(fig_band, width="stretch")
-
-
-# ------------------------------------------------------
-# TAB 2 - CITY AND HOUR ANALYSIS
-# ------------------------------------------------------
-
-with tab2:
-
-    st.subheader("City-wise Profitability")
-
-    city_rows = []
-
-    for city in city_options:
-
-        subset = filtered[filtered["city"] == city]
-
-        refund_subset = filtered_refunds[
-            filtered_refunds["city"] == city
-        ]
-
-        orders_count = len(subset)
-
-        revenue = (
-            subset["net_revenue"].sum()
-            + refund_subset["refund_net_revenue"].sum()
+        weekly = (
+            filtered.groupby("week_start")
+            .agg(
+                orders=("order_id", "count"),
+                gmv=("gmv", "sum")
+            )
+            .reset_index()
         )
 
-        city_rider = subset["rider_cost"].sum()
-
-        city_packaging = PACKAGING_COST * orders_count
-
-        city_store = store_cost_by_city.get(city, 0)
-
-        margin = (
-            revenue
-            - city_rider
-            - city_packaging
-            - city_store
+        weekly["week_label"] = (
+            weekly["week_start"].dt.strftime("%d %b")
         )
 
-        city_rows.append({
-            "City": city,
-            "Orders": orders_count,
-            "GMV": subset["gmv"].sum(),
-            "Store Cost": city_store,
-            "Contribution Margin": margin,
-            "CM per Order": margin / orders_count if orders_count else 0
-        })
-
-    city_summary = pd.DataFrame(city_rows)
-
-    st.dataframe(
-        city_summary.round(2),
-        width="stretch",
-        hide_index=True
-    )
-
-    fig_city = px.bar(
-        city_summary,
-        x="City",
-        y="CM per Order",
-        color="City",
-        title="Contribution Margin per Order by City"
-    )
-
-    st.plotly_chart(fig_city, width="stretch")
-
-    st.subheader("Hour-wise Contribution Margin")
-
-    hour_rows = []
-
-    for band in hour_options:
-
-        subset = filtered[filtered["hour_band"] == band]
-
-        if subset.empty:
-            continue
-
-        refund_subset = filtered_refunds[
-            filtered_refunds["hour_band"] == band
-        ]
-
-        margin = (
-            subset["net_revenue"].sum()
-            + refund_subset["refund_net_revenue"].sum()
-            - subset["rider_cost"].sum()
-            - PACKAGING_COST * len(subset)
+        fig = px.line(
+            weekly,
+            x="week_label",
+            y="orders",
+            markers=True,
+            title="Delivered Orders by Week"
         )
 
-        if band == "Night (00-04)":
-            margin -= total_store_cost
+        st.plotly_chart(fig, width="stretch")
 
-        hour_rows.append({
-            "Hour Band": band,
-            "Orders": len(subset),
-            "CM per Order": margin / len(subset)
-        })
-
-    hour_summary = pd.DataFrame(hour_rows)
-
-    fig_hour = px.bar(
-        hour_summary,
-        x="Hour Band",
-        y="CM per Order",
-        color="Hour Band",
-        title="Hour Band Contribution Margin"
-    )
-
-    st.plotly_chart(fig_hour, width="stretch")
-
-
-# ------------------------------------------------------
-# TAB 3 - EXPERIMENT ANALYSIS
-# ------------------------------------------------------
-
-with tab3:
-
-    st.subheader("Free Delivery vs Control")
-    filtered["is_on_time"] = (
-        filtered["delivered_minutes"].notna()
-        & filtered["promised_minutes"].notna()
-        & (
-            filtered["delivered_minutes"]
-            <= filtered["promised_minutes"]
+        fig_gmv = px.bar(
+            weekly,
+            x="week_label",
+            y="gmv",
+            title="Weekly GMV",
+            labels={"gmv": "GMV (INR)", "week_label": "Week"}
         )
-    )
 
-    experiment = (
-        filtered.groupby("experiment_group")
-        .agg(
-            orders=("order_id", "count"),
-            customers=("customer_id", "nunique"),
-            gmv=("gmv", "sum"),
-            avg_delivery_fee=("delivery_fee", "mean"),
-            on_time_orders=("is_on_time", "sum"),
+        st.plotly_chart(fig_gmv, width="stretch")
+
+        st.subheader("Hour Band Performance")
+
+        band_summary = (
+            filtered.groupby("hour_band")
+            .agg(
+                orders=("order_id", "count"),
+                gmv=("gmv", "sum")
+            )
+            .reset_index()
         )
-        .reset_index()
-    )
 
-    experiment["Order-level AOV"] = (
-        experiment["gmv"] / experiment["orders"]
-    )
+        fig_band = px.bar(
+            band_summary,
+            x="hour_band",
+            y="orders",
+            title="Delivered Orders by Hour Band",
+            color="hour_band"
+        )
 
-    st.dataframe(
-        experiment.round(2),
-        width="stretch",
-        hide_index=True
-    )
+        st.plotly_chart(fig_band, width="stretch")
 
-    # Show pre-computed statistical tests if available.
-    stats_file = ROOT / "outputs/m4_statistical_tests.csv"
 
-    if stats_file.exists():
+    # ------------------------------------------------------
+    # TAB 2 - CITY AND HOUR ANALYSIS
+    # ------------------------------------------------------
 
-        st.subheader("Experiment Statistical Results")
+    with tab2:
 
-        stats = pd.read_csv(stats_file)
+        st.subheader("City-wise Profitability")
+
+        city_rows = []
+
+        for city in city_options:
+
+            subset = filtered[filtered["city"] == city]
+
+            refund_subset = filtered_refunds[
+                filtered_refunds["city"] == city
+            ]
+
+            orders_count = len(subset)
+
+            revenue = (
+                subset["net_revenue"].sum()
+                + refund_subset["refund_net_revenue"].sum()
+            )
+
+            city_rider = subset["rider_cost"].sum()
+
+            city_packaging = PACKAGING_COST * orders_count
+
+            city_store = store_cost_by_city.get(city, 0)
+
+            margin = (
+                revenue
+                - city_rider
+                - city_packaging
+                - city_store
+            )
+
+            city_rows.append({
+                "City": city,
+                "Orders": orders_count,
+                "GMV": subset["gmv"].sum(),
+                "Store Cost": city_store,
+                "Contribution Margin": margin,
+                "CM per Order": margin / orders_count if orders_count else 0
+            })
+
+        city_summary = pd.DataFrame(city_rows)
 
         st.dataframe(
-            stats.round(5),
+            city_summary.round(2),
             width="stretch",
             hide_index=True
         )
 
-    weekly_file = ROOT / "outputs/m4_weekly_novelty.csv"
-
-    if weekly_file.exists():
-
-        st.subheader("Weekly Treatment Lift")
-
-        novelty = pd.read_csv(weekly_file)
-
-        if "lift_pct" in novelty.columns:
-
-            fig_novelty = px.line(
-                novelty,
-                x="week_start",
-                y="lift_pct",
-                markers=True,
-                title="Weekly Free Delivery Order Lift (%)"
-            )
-
-            st.plotly_chart(
-                fig_novelty,
-                width="stretch"
-            )
-
-
-# ------------------------------------------------------
-# TAB 4 - ORDER DRILL-DOWN
-# ------------------------------------------------------
-
-with tab4:
-
-    st.subheader("Delivered Order Details")
-
-    display_columns = [
-        "order_id",
-        "customer_id",
-        "city",
-        "created_at_ist",
-        "hour_band",
-        "experiment_group",
-        "status",
-        "gmv",
-        "discount",
-        "delivery_fee",
-        "delivered_minutes",
-        "promised_minutes",
-        "contribution_margin"
-    ]
-
-    display_columns = [
-        col for col in display_columns
-        if col in filtered.columns
-    ]
-
-    st.dataframe(
-        filtered[display_columns].sort_values(
-            "created_at_ist",
-            ascending=False
-        ),
-        width="stretch",
-        hide_index=True
-    )
-
-    order_ids = filtered["order_id"].dropna().astype(str).tolist()
-
-    selected_order = st.selectbox(
-        "Select an order for detailed view",
-        order_ids
-    )
-
-    if selected_order:
-
-        order_detail = filtered[
-            filtered["order_id"].astype(str) == selected_order
-        ]
-
-        st.subheader(f"Order: {selected_order}")
-
-        st.json(
-            order_detail.iloc[0].to_dict()
+        fig_city = px.bar(
+            city_summary,
+            x="City",
+            y="CM per Order",
+            color="City",
+            title="Contribution Margin per Order by City"
         )
 
+        st.plotly_chart(fig_city, width="stretch")
+
+        st.subheader("Hour-wise Contribution Margin")
+
+        hour_rows = []
+
+        for band in hour_options:
+
+            subset = filtered[filtered["hour_band"] == band]
+
+            if subset.empty:
+                continue
+
+            refund_subset = filtered_refunds[
+                filtered_refunds["hour_band"] == band
+            ]
+
+            margin = (
+                subset["net_revenue"].sum()
+                + refund_subset["refund_net_revenue"].sum()
+                - subset["rider_cost"].sum()
+                - PACKAGING_COST * len(subset)
+            )
+
+            if band == "Night (00-04)":
+                margin -= total_store_cost
+
+            hour_rows.append({
+                "Hour Band": band,
+                "Orders": len(subset),
+                "CM per Order": margin / len(subset)
+            })
+
+        hour_summary = pd.DataFrame(hour_rows)
+
+        fig_hour = px.bar(
+            hour_summary,
+            x="Hour Band",
+            y="CM per Order",
+            color="Hour Band",
+            title="Hour Band Contribution Margin"
+        )
+
+        st.plotly_chart(fig_hour, width="stretch")
+
+
+    # ------------------------------------------------------
+    # TAB 3 - EXPERIMENT ANALYSIS
+    # ------------------------------------------------------
+
+    with tab3:
+
+        st.subheader("Free Delivery vs Control")
+        filtered["is_on_time"] = (
+            filtered["delivered_minutes"].notna()
+            & filtered["promised_minutes"].notna()
+            & (
+                filtered["delivered_minutes"]
+                <= filtered["promised_minutes"]
+            )
+        )
+
+        experiment = (
+            filtered.groupby("experiment_group")
+            .agg(
+                orders=("order_id", "count"),
+                customers=("customer_id", "nunique"),
+                gmv=("gmv", "sum"),
+                avg_delivery_fee=("delivery_fee", "mean"),
+                on_time_orders=("is_on_time", "sum"),
+            )
+            .reset_index()
+        )
+
+        experiment["AOV"] = (
+            experiment["gmv"] / experiment["orders"]
+        )
+
+        st.dataframe(
+            experiment.round(2),
+            width="stretch",
+            hide_index=True
+        )
+
+        # Show pre-computed statistical tests if available.
+        stats_file = ROOT / "outputs/m4_statistical_tests.csv"
+
+        if stats_file.exists():
+
+            st.subheader("Experiment Statistical Results")
+
+            stats = pd.read_csv(stats_file)
+
+            st.dataframe(
+                stats.round(5),
+                width="stretch",
+                hide_index=True
+            )
+
+        weekly_file = ROOT / "outputs/m4_weekly_novelty.csv"
+
+        if weekly_file.exists():
+
+            st.subheader("Weekly Treatment Lift")
+
+            novelty = pd.read_csv(weekly_file)
+
+            if "lift_pct" in novelty.columns:
+
+                fig_novelty = px.line(
+                    novelty,
+                    x="week_start",
+                    y="lift_pct",
+                    markers=True,
+                    title="Weekly Free Delivery Order Lift (%)"
+                )
+
+                st.plotly_chart(
+                    fig_novelty,
+                    width="stretch"
+                )
+
+
+    # ------------------------------------------------------
+    # TAB 4 - ORDER DRILL-DOWN
+    # ------------------------------------------------------
+
+    with tab4:
+
+        st.subheader("Delivered Order Details")
+
+        display_columns = [
+            "order_id",
+            "customer_id",
+            "city",
+            "created_at_ist",
+            "hour_band",
+            "experiment_group",
+            "status",
+            "gmv",
+            "discount",
+            "delivery_fee",
+            "delivered_minutes",
+            "promised_minutes",
+            "contribution_margin"
+        ]
+
+        display_columns = [
+            col for col in display_columns
+            if col in filtered.columns
+        ]
+
+        st.dataframe(
+            filtered[display_columns].sort_values(
+                "created_at_ist",
+                ascending=False
+            ),
+            width="stretch",
+            hide_index=True
+        )
+
+        order_ids = filtered["order_id"].dropna().astype(str).tolist()
+
+        selected_order = st.selectbox(
+            "Select an order for detailed view",
+            order_ids
+        )
+
+        if selected_order:
+
+            order_detail = filtered[
+                filtered["order_id"].astype(str) == selected_order
+            ]
+
+            st.subheader(f"Order: {selected_order}")
+
+            st.json(
+                order_detail.iloc[0].to_dict()
+            )
+
+
+# ------------------------------------------------------
+# ZIPPTO AI ANALYST - RIGHT SIDE PANEL
+# ------------------------------------------------------
+
+from ai_assistant import ask_ollama
+
+with ai_col:
+    with st.container(border=True, key="zippto_ai_panel"):
+        st.subheader("🤖 Zippto AI Analyst")
+        st.caption("Local Qwen 2.5 3B | Dashboard-grounded answers")
+
+        if "zippto_ai_messages" not in st.session_state:
+            st.session_state.zippto_ai_messages = []
+
+        # All user and assistant messages stay inside this scrollable area.
+        with st.container(height=490, border=True):
+            for message in st.session_state.zippto_ai_messages:
+                with st.chat_message(message["role"]):
+                    st.markdown(message["content"])
+
+        # Input stays below the scrollable history.
+        with st.form("zippto_ai_chat_form", clear_on_submit=True):
+            user_question = st.text_input(
+                "Ask about your dashboard",
+                placeholder="e.g. Why is night CM negative?",
+                label_visibility="collapsed"
+            )
+            submitted = st.form_submit_button(
+                "Send",
+                use_container_width=True
+            )
+
+        st.caption("Python-calculated metrics are the source of truth.")
+
+        if submitted and user_question.strip():
+            previous_history = st.session_state.zippto_ai_messages[-4:].copy()
+
+            st.session_state.zippto_ai_messages.append({
+                "role": "user",
+                "content": user_question.strip()
+            })
+
+            ai_context = {
+                "project": "Zippto Night Owl",
+                "currency": "INR",
+                "selected_filters": {
+                    "cities": city_options,
+                    "hour_bands": selected_hours,
+                    "weeks": selected_weeks,
+                    "experiment_groups": selected_groups
+                },
+                "metrics": {
+                    "delivered_orders": int(total_orders),
+                    "gross_merchandise_value": round(float(total_gmv), 2),
+                    "refunded_gmv": round(float(total_refund_gmv), 2),
+                    "net_gmv": round(float(net_gmv), 2),
+                    "average_order_value": round(float(aov), 2),
+                    "net_revenue_after_refund_adjustment": round(float(net_revenue), 2),
+                    "rider_cost": round(float(rider_cost), 2),
+                    "packaging_cost": round(float(packaging_cost), 2),
+                    "allocated_night_store_fixed_cost": round(float(total_store_cost), 2),
+                    "contribution_margin": round(float(contribution_margin), 2),
+                    "contribution_margin_per_order": round(float(cm_per_order), 2),
+                    "repeat_customer_rate_pct": round(float(repeat_rate), 2),
+                    "on_time_delivery_pct": round(float(on_time_pct), 2),
+                    "linked_refund_transactions": int(len(filtered_refunds))
+                },
+                "metric_definitions": {
+                    "repeat_customer_rate": "Percentage of customers with at least two delivered orders in the filtered data.",
+                    "on_time_delivery": "Delivered minutes less than or equal to promised minutes.",
+                    "contribution_margin": "Net revenue after refund adjustment minus rider cost, packaging cost and allocated night-store fixed cost.",
+                    "fixed_cost_allocation": "Night store fixed costs are allocated proportionately to filtered night orders."
+                },
+                "limitations": [
+                    "Use only supplied dashboard metrics.",
+                    "Do not independently recalculate financial metrics.",
+                    "Do not infer causal effects from descriptive metrics.",
+                    "If information is missing, say it is unavailable."
+                ]
+            }
+
+            try:
+                with st.spinner("Qwen is thinking..."):
+                    answer = ask_ollama(
+                        user_question.strip(),
+                        ai_context,
+                        previous_history
+                    )
+            except Exception as error:
+                answer = f"AI assistant error: {error}"
+
+            st.session_state.zippto_ai_messages.append({
+                "role": "assistant",
+                "content": answer
+            })
+
+            st.rerun()
 # ------------------------------------------------------
 # FOOTER
 # ------------------------------------------------------

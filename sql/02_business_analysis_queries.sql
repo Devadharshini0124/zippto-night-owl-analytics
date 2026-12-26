@@ -136,6 +136,25 @@ WHERE status = 'DELIVERED'
 GROUP BY order_date, city
 ORDER BY order_date, city;
 
+-- 10. Q12: Night delivered orders per assigned user
+SELECT
+    a.experiment_group,
+    COUNT(DISTINCT a.customer_id) AS assigned_users,
+    COUNT(o.order_id) AS night_orders_delivered,
+    ROUND(
+        COUNT(o.order_id) / COUNT(DISTINCT a.customer_id), 8
+    ) AS night_orders_per_assigned_user
+FROM experiment_assignment a
+LEFT JOIN order_margin o
+    ON o.customer_id = a.customer_id
+   AND o.status = 'DELIVERED'
+   AND o.order_hour BETWEEN 0 AND 3
+   AND o.created_at_ist >= a.assigned_at
+   AND o.created_at_ist >= '2026-09-28 00:00:00'
+   AND o.created_at_ist < '2026-11-24 00:00:00'
+GROUP BY a.experiment_group
+ORDER BY a.experiment_group;
+
 -- Important interpretation notes:
 -- * The corrected order-level CSV allocates store costs to order rows that exist.
 --   It does not independently represent fixed costs for store-nights with zero orders.
